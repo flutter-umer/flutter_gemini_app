@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gemini_app/message.dart';
 import 'package:gemini_app/theme_notifier.dart';
+import 'package:google_generative_ai/google_generative_ai.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -18,6 +20,31 @@ class _HomePageState extends ConsumerState<HomePage> {
     Message(text: "Great and you?", isUser: true),
     Message(text: "I'm excellent", isUser: false),
   ];
+  bool _isLoading = false;
+
+  callGeminiModel() async {
+    try {
+      if (_controller.text.isNotEmpty) {
+        _messages.add(Message(text: _controller.text, isUser: true));
+        _isLoading = true;
+      }
+      final model = GenerativeModel(
+        model: 'models/gemini-2.5-flash',
+        apiKey: dotenv.env['GOOGLE_API_KEY']!,
+      );
+      final prompt = _controller.text.trim();
+      final content = [Content.text(prompt)];
+      final response = await model.generateContent(content);
+
+      setState(() {
+        _messages.add(Message(text: response.text!, isUser: false));
+        _isLoading = false;
+      });
+      _controller.clear();
+    } catch (e) {
+      print("Error : $e");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,13 +166,24 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                   ),
                   SizedBox(width: 8),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: GestureDetector(
-                      child: Image.asset('assets/send.png'),
-                      onTap: () {},
+                  _isLoading
+                      ? Padding(
+                      padding: EdgeInsets.all(8),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(),
                     ),
-                  ),
+                  )
+                      : Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: GestureDetector(
+                            child: Image.asset('assets/send.png'),
+                            onTap: () {
+                              callGeminiModel();
+                            },
+                          ),
+                        ),
                 ],
               ),
             ),
